@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌸 팝팝 슈팅!</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Nunito',sans-serif; background:#fdf0f8; overflow:hidden; width:100vw; height:100vh; cursor:none; }
+  #gameCanvas { display:block; width:100vw; height:100vh; }
+  #ui { position:fixed; top:0; left:0; width:100%; pointer-events:none; z-index:10; }
+  #topBar {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 20px; background:rgba(255,255,255,0.78);
+    backdrop-filter:blur(10px); border-bottom:2px solid rgba(255,182,229,0.4); gap:8px;
+  }
+  .stat-pill {
+    background:#fff; border-radius:50px; padding:6px 14px; font-size:14px;
+    font-weight:800; border:2px solid rgba(255,182,229,0.5); color:#c46da0;
+    display:flex; align-items:center; gap:5px; white-space:nowrap;
+  }
+  #levelBadge {
+    background:linear-gradient(135deg,#ffb3d9,#d9b3ff); color:white;
+    border-radius:50px; padding:7px 18px; font-size:15px; font-weight:900;
+    letter-spacing:1px; text-shadow:0 1px 3px rgba(0,0,0,0.15); white-space:nowrap;
+  }
+  #timerPill {
+    background:#fff; border-radius:50px; padding:6px 14px; font-size:16px;
+    font-weight:900; border:2px solid rgba(255,182,229,0.5); color:#c46da0;
+    display:none; align-items:center; gap:5px; white-space:nowrap; transition:color 0.3s,border-color 0.3s;
+  }
+  #timerPill.urgent { color:#ff3333; border-color:#ff9999; animation:tpulse 0.55s infinite alternate; }
+  @keyframes tpulse { from{transform:scale(1)} to{transform:scale(1.1)} }
+  #progressWrap {
+    flex:1; min-width:60px; background:rgba(255,182,229,0.2); border-radius:50px;
+    height:14px; overflow:visible; border:2px solid rgba(255,182,229,0.4);
+    position:relative;
+  }
+  #progressBar { height:100%; border-radius:50px; background:linear-gradient(90deg,#ffb3d9,#ffabc5); transition:width 0.25s ease; }
+  #dangerLine {
+    position:absolute; top:-3px; bottom:-3px; width:3px;
+    background:#ff5555; border-radius:2px; display:none;
+    box-shadow:0 0 6px rgba(255,80,80,0.6);
+  }
+  #gunSelector {
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    display:flex; gap:12px; z-index:10; pointer-events:all;
+  }
+  .gun-btn {
+    background:rgba(255,255,255,0.9); border:3px solid transparent; border-radius:20px;
+    padding:10px 16px; cursor:pointer; display:flex; flex-direction:column; align-items:center;
+    gap:4px; transition:all 0.2s; backdrop-filter:blur(8px);
+    font-family:'Nunito',sans-serif; font-weight:800; font-size:12px; color:#c46da0; min-width:74px;
+  }
+  .gun-btn:hover { transform:translateY(-4px); }
+  .gun-btn.active { border-color:#ffb3d9; background:rgba(255,179,217,0.25); box-shadow:0 4px 20px rgba(255,150,200,0.3); transform:translateY(-4px); }
+  #overlay {
+    position:fixed; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; z-index:20;
+    backdrop-filter:blur(8px); background:rgba(253,240,248,0.72);
+  }
+  .overlay-card {
+    background:white; border-radius:32px; padding:40px 48px; text-align:center;
+    border:3px solid rgba(255,182,229,0.5); box-shadow:0 20px 60px rgba(255,150,200,0.22);
+    max-width:460px; width:92%;
+  }
+  .overlay-title {
+    font-size:38px; font-weight:900;
+    background:linear-gradient(135deg,#ff85c8,#b085ff);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    background-clip:text; margin-bottom:10px;
+  }
+  .overlay-title.go { background:linear-gradient(135deg,#ff6b6b,#ff9a3c); -webkit-background-clip:text; background-clip:text; }
+  .overlay-sub { font-size:15px; color:#c46da0; font-weight:700; margin-bottom:24px; line-height:1.75; }
+  .lvl-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:26px; }
+  .lc { background:#fff5fb; border-radius:16px; padding:13px 8px; border:2px solid rgba(255,182,229,0.3); }
+  .lc.cur { background:linear-gradient(135deg,#fff0f8,#f2f0ff); border-color:#d9b3ff; }
+  .lc-n { font-size:11px; font-weight:800; color:#d9b3ff; margin-bottom:4px; }
+  .lc-g { font-size:18px; font-weight:900; color:#c46da0; }
+  .lc-t { font-size:11px; font-weight:700; color:#e0a0c8; margin-top:3px; }
+  .lc-w { font-size:10px; font-weight:700; color:#ff7777; margin-top:2px; }
+  .big-btn {
+    background:linear-gradient(135deg,#ffb3d9,#d9b3ff); color:white; border:none;
+    border-radius:50px; padding:14px 42px; font-size:18px; font-weight:900;
+    cursor:pointer; font-family:'Nunito',sans-serif; pointer-events:all;
+    transition:transform 0.15s; text-shadow:0 1px 3px rgba(0,0,0,0.15);
+    box-shadow:0 6px 24px rgba(255,150,200,0.4); letter-spacing:1px;
+  }
+  .big-btn.red { background:linear-gradient(135deg,#ff9a9a,#ffb347); }
+  .big-btn:hover { transform:scale(1.05); }
+  .big-btn:active { transform:scale(0.97); }
+  .deco { font-size:50px; margin-bottom:12px; }
+  #howto { font-size:12px; color:#d4a0be; font-weight:700; margin-top:14px; line-height:1.7; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<div id="ui">
+  <div id="topBar">
+    <div class="stat-pill">🎯 <span id="scoreDisp">0</span></div>
+    <div id="levelBadge">LEVEL 1</div>
+    <div id="timerPill">⏱ <span id="timerDisp">--</span></div>
+    <div id="progressWrap">
+      <div id="progressBar" style="width:0%"></div>
+      <div id="dangerLine"></div>
+    </div>
+    <div class="stat-pill">🌸 <span id="hitDisp">0</span> / <span id="goalDisp">5</span></div>
+  </div>
+</div>
+
+<div id="gunSelector">
+  <button class="gun-btn active" onclick="selectGun(0)" id="gBtn0">
+    <svg width="44" height="28" viewBox="0 0 44 28">
+      <rect x="2" y="10" width="28" height="12" rx="5" fill="#ffb3d9"/>
+      <rect x="26" y="13" width="16" height="6" rx="3" fill="#ffa0c8"/>
+      <rect x="6" y="16" width="8" height="7" rx="2" fill="#ffc8e0"/>
+      <circle cx="10" cy="19.5" r="2.5" fill="#ff80b8"/>
+    </svg>기본총
+  </button>
+  <button class="gun-btn" onclick="selectGun(1)" id="gBtn1">
+    <svg width="44" height="28" viewBox="0 0 44 28">
+      <rect x="2" y="8" width="32" height="14" rx="5" fill="#b3d9ff"/>
+      <rect x="30" y="11" width="12" height="8" rx="3" fill="#90c8ff"/>
+      <rect x="6" y="18" width="10" height="6" rx="2" fill="#cce8ff"/>
+      <rect x="8" y="6" width="6" height="4" rx="2" fill="#b3d9ff"/>
+      <circle cx="12" cy="21" r="2.5" fill="#5ab0ff"/>
+    </svg>스프레이
+  </button>
+  <button class="gun-btn" onclick="selectGun(2)" id="gBtn2">
+    <svg width="44" height="28" viewBox="0 0 44 28">
+      <rect x="2" y="9" width="26" height="13" rx="5" fill="#c8b3ff"/>
+      <rect x="24" y="10" width="18" height="10" rx="3" fill="#b89cff"/>
+      <rect x="5" y="17" width="9" height="7" rx="2" fill="#ddd0ff"/>
+      <rect x="10" y="5" width="5" height="6" rx="2" fill="#c8b3ff"/>
+      <circle cx="9" cy="20" r="2.5" fill="#9a7aff"/>
+      <circle cx="37" cy="14" r="2" fill="#e8dfff"/>
+    </svg>스나이퍼
+  </button>
+</div>
+
+<div id="overlay">
+  <div class="overlay-card">
+    <div class="deco">🌸</div>
+    <div class="overlay-title">팝팝 슈팅!</div>
+    <div class="overlay-sub">귀여운 동그라미들을 터뜨려요!</div>
+    <div class="lvl-grid">
+      <div class="lc"><div class="lc-n">LEVEL 1</div><div class="lc-g">5개</div><div class="lc-t">제한없음</div></div>
+      <div class="lc"><div class="lc-n">LEVEL 2</div><div class="lc-g">100개</div><div class="lc-t">⏱ 30초</div><div class="lc-w">70개 미달→게임오버</div></div>
+      <div class="lc"><div class="lc-n">LEVEL 3</div><div class="lc-g">300개</div><div class="lc-t">⏱ 60초</div></div>
+    </div>
+    <button class="big-btn" onclick="startGame()">시작하기 🎀</button>
+    <div id="howto">🖱️ 마우스 조준 · 클릭 발사 · 1~3 키로 총 변경</div>
+  </div>
+</div>
+
+<script>
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const overlay=document.getElementById('overlay');
+const scoreDisp=document.getElementById('scoreDisp');
+const hitDisp=document.getElementById('hitDisp');
+const goalDisp=document.getElementById('goalDisp');
+const progressBar=document.getElementById('progressBar');
+const levelBadge=document.getElementById('levelBadge');
+const timerPill=document.getElementById('timerPill');
+const timerDisp=document.getElementById('timerDisp');
+const dangerLine=document.getElementById('dangerLine');
+
+let W,H;
+function resize(){ W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+resize(); window.addEventListener('resize',resize);
+
+// Level configurations
+// timeSec: null = no limit; minGoal: null = no minimum
+const LCFG=[
+  {goal:5,   timeSec:null, minGoal:null, spawnRate:55, minR:26,maxR:38, spd:[1.2,2.4], pts:10},
+  {goal:100, timeSec:30,   minGoal:70,   spawnRate:18, minR:18,maxR:30, spd:[2.0,4.2], pts:5 },
+  {goal:300, timeSec:60,   minGoal:null, spawnRate:10, minR:13,maxR:24, spd:[2.8,6.0], pts:3 },
+];
+
+let gameActive=false, level=1, score=0, hits=0, currentGun=0;
+let mouse={x:400,y:300};
+let targets=[],bullets=[],particles=[],stars=[];
+let reloadTimer=0, spawnTimer=0;
+let levelStartTime=0, timeLeft=0, timerRunning=false;
+let timeDone=false; // guard against double-trigger
+
+const GUNS=[
+  {speed:14,spread:0.03,count:1,rate:12,color:'#ffb3d9',size:5},
+  {speed:11,spread:0.18,count:5,rate:6, color:'#b3d9ff',size:4},
+  {speed:22,spread:0,   count:1,rate:40,color:'#c8b3ff',size:8},
+];
+const PCOLS=['#FFB3D9','#FFD6B3','#FFFBB3','#B3FFD6','#B3D9FF','#D6B3FF','#FFB3B3','#B3FFB3','#FFF0B3','#E0B3FF','#B3F0FF','#FFE0B3'];
+const FACES=['(◕ᴗ◕)','(◠‿◠)','(｡◕‿◕｡)','(ᵔᴥᵔ)','(⌒‿⌒)','(◡‿◡)'];
+
+function cfg(){ return LCFG[level-1]; }
+
+// ─ gun select ─
+function selectGun(i){ currentGun=i; document.querySelectorAll('.gun-btn').forEach((b,j)=>b.classList.toggle('active',j===i)); reloadTimer=0; }
+document.addEventListener('keydown',e=>{ if(e.key==='1')selectGun(0); if(e.key==='2')selectGun(1); if(e.key==='3')selectGun(2); });
+canvas.addEventListener('mousemove',e=>{ mouse.x=e.clientX; mouse.y=e.clientY; });
+canvas.addEventListener('click',()=>{
+  if(!gameActive||reloadTimer>0) return;
+  const g=GUNS[currentGun]; reloadTimer=g.rate;
+  const ang=Math.atan2(mouse.y-(H-80),mouse.x-W/2);
+  for(let i=0;i<g.count;i++){
+    const a=ang+(Math.random()-0.5)*g.spread, s=g.speed*(0.9+Math.random()*0.2);
+    bullets.push({x:W/2,y:H-80,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:g.size,color:g.color,life:130});
+  }
+  shootFx(W/2,H-80,g.color);
+});
+
+// ─ start / level helpers ─
+function startLevel(lv){
+  level=lv; hits=0; targets=[]; bullets=[]; spawnTimer=0; timeDone=false;
+  const c=cfg();
+  levelBadge.textContent='LEVEL '+level;
+  goalDisp.textContent=c.goal; hitDisp.textContent=0;
+  progressBar.style.width='0%';
+  if(c.timeSec){
+    timerRunning=true; levelStartTime=performance.now(); timeLeft=c.timeSec;
+    timerPill.style.display='flex'; timerPill.classList.remove('urgent');
+    timerDisp.textContent=c.timeSec;
+    if(c.minGoal){ dangerLine.style.display='block'; dangerLine.style.left=(c.minGoal/c.goal*100)+'%'; }
+    else { dangerLine.style.display='none'; }
+  } else {
+    timerRunning=false; timerPill.style.display='none'; dangerLine.style.display='none';
+  }
+  overlay.style.display='none';
+  gameActive=true;
+}
+
+window.startGame=function(){ score=0; scoreDisp.textContent=0; particles=[]; stars=[]; startLevel(1); };
+window.goLevel=function(n){ startLevel(n); };
+
+// ─ spawn ─
+function spawnTarget(){
+  const c=cfg();
+  const r=c.minR+Math.random()*(c.maxR-c.minR);
+  targets.push({
+    x:r+Math.random()*(W-r*2), y:-r-Math.random()*60, r,
+    vx:(Math.random()-0.5)*1.8, vy:c.spd[0]+Math.random()*(c.spd[1]-c.spd[0]),
+    color:PCOLS[Math.floor(Math.random()*PCOLS.length)],
+    face:FACES[Math.floor(Math.random()*FACES.length)],
+    wobble:Math.random()*Math.PI*2, hit:false
+  });
+}
+
+// ─ pop ─
+function popTarget(t){
+  for(let i=0;i<22;i++){
+    const a=Math.random()*Math.PI*2,s=2+Math.random()*5;
+    particles.push({x:t.x,y:t.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,r:3+Math.random()*5,color:t.color,alpha:1,life:40+Math.random()*20});
+  }
+  for(let i=0;i<5;i++)
+    stars.push({x:t.x,y:t.y,vx:(Math.random()-0.5)*6,vy:-3-Math.random()*4,r:5+Math.random()*6,life:35,alpha:1,rot:Math.random()*Math.PI,color:['#ffe066','#fff0b3','#ffda44'][Math.floor(Math.random()*3)]});
+  score+=cfg().pts; hits++;
+  scoreDisp.textContent=score; hitDisp.textContent=hits;
+  progressBar.style.width=Math.min(100,hits/cfg().goal*100)+'%';
+  if(hits>=cfg().goal) onComplete();
+}
+
+// ─ timer ─
+function tickTimer(){
+  if(!timerRunning||timeDone) return;
+  timeLeft=Math.max(0,cfg().timeSec-(performance.now()-levelStartTime)/1000);
+  const s=Math.ceil(timeLeft);
+  timerDisp.textContent=s;
+  timerPill.classList.toggle('urgent',s<=10);
+  if(timeLeft<=0){ timeDone=true; timerRunning=false; onTimeUp(); }
+}
+
+function onTimeUp(){
+  gameActive=false;
+  const c=cfg();
+  if(c.minGoal&&hits<c.minGoal) showGameOver();
+  else onComplete();
+}
+
+function onComplete(){
+  if(!gameActive&&!timeDone&&cfg().timeSec) return; // already handled
+  gameActive=false; timerRunning=false;
+  if(level<3){
+    const nx=level+1, nc=LCFG[nx-1];
+    overlay.innerHTML=`<div class="overlay-card">
+      <div class="deco">🎊</div>
+      <div class="overlay-title">레벨 ${level} 클리어!</div>
+      <div class="overlay-sub">${hits}개 터뜨림! 점수: <b>${score}</b><br>
+        레벨 ${nx}: ${nc.goal}개 / ${nc.timeSec?nc.timeSec+'초 안에':'제한없음'}
+        ${nc.minGoal?'<br><span style="color:#ff7777;font-size:13px">⚠️ '+nc.minGoal+'개 미달시 게임오버</span>':''}
+      </div>
+      <button class="big-btn" onclick="goLevel(${nx})">레벨 ${nx} 시작 🚀</button>
+    </div>`;
+    overlay.style.display='flex';
+  } else {
+    overlay.innerHTML=`<div class="overlay-card">
+      <div class="deco">🏆</div>
+      <div class="overlay-title">전체 클리어!</div>
+      <div class="overlay-sub">3레벨 모두 완료!<br>최종 점수: <b>${score}</b>점 🎀</div>
+      <button class="big-btn" onclick="startGame()">다시하기 🌸</button>
+    </div>`;
+    overlay.style.display='flex';
+    targets=[]; bullets=[];
+  }
+}
+
+function showGameOver(){
+  targets=[]; bullets=[];
+  overlay.innerHTML=`<div class="overlay-card">
+    <div class="deco">💔</div>
+    <div class="overlay-title go">게임오버!</div>
+    <div class="overlay-sub">레벨 2 실패!<br>${hits}개 달성 (목표 70개)<br>점수: <b>${score}</b></div>
+    <button class="big-btn red" onclick="startGame()">처음부터 다시 😤</button>
+  </div>`;
+  overlay.style.display='flex';
+}
+
+// ─ fx ─
+function shootFx(x,y,col){
+  for(let i=0;i<8;i++){const a=Math.random()*Math.PI*2; particles.push({x,y,vx:Math.cos(a)*3,vy:Math.sin(a)*3-2,r:3+Math.random()*3,color:col,alpha:1,life:25});}
+}
+
+// ─ drawing ─
+function rr(x,y,w,h,r){
+  ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y);
+  ctx.arcTo(x+w,y,x+w,y+r,r); ctx.lineTo(x+w,y+h-r);
+  ctx.arcTo(x+w,y+h,x+w-r,y+h,r); ctx.lineTo(x+r,y+h);
+  ctx.arcTo(x,y+h,x,y+h-r,r); ctx.lineTo(x,y+r);
+  ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+}
+const GDRAW=[
+  (x,y,c)=>{ ctx.fillStyle=c;rr(x-18,y-8,28,12,5);ctx.fill();ctx.fillStyle='#ffa0c8';rr(x+8,y-5,14,7,3);ctx.fill();ctx.fillStyle='#ffc8e0';rr(x-14,y+2,10,8,2);ctx.fill(); },
+  (x,y,c)=>{ ctx.fillStyle=c;rr(x-18,y-9,30,14,5);ctx.fill();ctx.fillStyle='#90c8ff';rr(x+10,y-6,12,8,3);ctx.fill();ctx.fillStyle='#cce8ff';rr(x-13,y+3,12,6,2);ctx.fill(); for(let i=0;i<3;i++){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x+22+i*5,y-3+i*2,2,0,Math.PI*2);ctx.fill();} },
+  (x,y,c)=>{ ctx.fillStyle=c;rr(x-16,y-7,24,11,4);ctx.fill();ctx.fillStyle='#b89cff';rr(x+6,y-5,22,8,3);ctx.fill();ctx.fillStyle='#ddd0ff';rr(x-12,y+3,10,7,2);ctx.fill();ctx.strokeStyle='#9a7aff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-4,y-7);ctx.lineTo(x-4,y-13);ctx.stroke();ctx.beginPath();ctx.arc(x-4,y-15,4,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(x-7,y-15);ctx.lineTo(x-1,y-15);ctx.moveTo(x-4,y-18);ctx.lineTo(x-4,y-12);ctx.stroke(); }
+];
+
+function drawBg(){
+  ctx.fillStyle=level===3?'#f8f0ff':level===2?'#f0f4ff':'#fdf0f8';
+  ctx.fillRect(0,0,W,H);
+}
+
+function drawStar(x,y,r,rot,col,alpha){
+  ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(rot);ctx.beginPath();
+  for(let i=0;i<5;i++){
+    const a1=i*4*Math.PI/5-Math.PI/2,a2=i*4*Math.PI/5+2*Math.PI/5-Math.PI/2;
+    const ox=Math.cos(a1)*r,oy=Math.sin(a1)*r,ix=Math.cos(a2)*r*0.4,iy=Math.sin(a2)*r*0.4;
+    if(i===0)ctx.moveTo(ox,oy);else ctx.lineTo(ox,oy);ctx.lineTo(ix,iy);
+  }
+  ctx.closePath();ctx.fillStyle=col;ctx.fill();ctx.restore();
+}
+
+function drawCrosshair(){
+  const x=mouse.x,y=mouse.y;
+  const col=level===3?'#b085ff':level===2?'#85b0ff':'#ff85c8';
+  ctx.save();ctx.strokeStyle=col;ctx.lineWidth=2.5;ctx.globalAlpha=0.85;
+  const r=16,g=5;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x,y-r-g-8);ctx.lineTo(x,y-r-g);
+  ctx.moveTo(x,y+r+g);ctx.lineTo(x,y+r+g+8);
+  ctx.moveTo(x-r-g-8,y);ctx.lineTo(x-r-g,y);
+  ctx.moveTo(x+r+g,y);ctx.lineTo(x+r+g+8,y);
+  ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,2.5,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+
+function drawPlayer(){
+  const x=W/2,y=H-70;
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(mouse.y-y,mouse.x-x));
+  GDRAW[currentGun](0,0,GUNS[currentGun].color);ctx.restore();
+  ctx.save();ctx.fillStyle='#ffe0f4';ctx.beginPath();ctx.arc(x,y+2,20,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#ffa0d0';ctx.lineWidth=2;ctx.stroke();
+  ctx.font='13px Nunito';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#d060a0';ctx.fillText('(｀・ω・´)',x,y+2);ctx.restore();
+}
+
+function drawUrgentFlash(){
+  if(!timerRunning||timeLeft>10) return;
+  const a=(Math.sin(performance.now()/120)*0.5+0.5)*0.07;
+  ctx.save();ctx.globalAlpha=a;ctx.fillStyle='#ff4444';ctx.fillRect(0,0,W,H);ctx.restore();
+}
+
+// ─ main loop ─
+function loop(){
+  requestAnimationFrame(loop);
+  drawBg();
+  if(gameActive){
+    tickTimer();
+    spawnTimer++;
+    if(spawnTimer>=cfg().spawnRate){spawnTarget();spawnTimer=0;}
+    if(reloadTimer>0) reloadTimer--;
+    for(let b of bullets){b.x+=b.vx;b.y+=b.vy;b.life--;}
+    bullets=bullets.filter(b=>b.life>0&&b.y>-20&&b.y<H+20);
+    for(let t of targets){t.wobble+=0.06;t.x+=t.vx+Math.sin(t.wobble)*0.4;t.y+=t.vy;if(t.x<t.r||t.x>W-t.r)t.vx*=-1;}
+    for(let b of bullets) for(let t of targets){
+      if(!t.hit){const dx=b.x-t.x,dy=b.y-t.y;if(dx*dx+dy*dy<(b.r+t.r)*(b.r+t.r)){t.hit=true;b.life=0;popTarget(t);}}
+    }
+    targets=targets.filter(t=>!t.hit&&t.y<H+80);
+  }
+  for(let t of targets){
+    ctx.save();ctx.beginPath();ctx.arc(t.x,t.y,t.r,0,Math.PI*2);ctx.fillStyle=t.color;ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.6)';ctx.lineWidth=3;ctx.stroke();
+    ctx.beginPath();ctx.arc(t.x-t.r*0.3,t.y-t.r*0.3,t.r*0.22,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,0.45)';ctx.fill();
+    ctx.font=`bold ${Math.max(9,t.r*0.5)}px Nunito`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='rgba(120,60,100,0.7)';ctx.fillText(t.face,t.x,t.y+2);ctx.restore();
+  }
+  for(let b of bullets){
+    ctx.save();ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fillStyle=b.color;ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.7)';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+  }
+  particles=particles.filter(p=>p.alpha>0.02);
+  for(let p of particles){
+    ctx.save();ctx.globalAlpha=p.alpha;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=p.color;ctx.fill();ctx.restore();
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.18;p.alpha-=1/p.life;p.r*=0.97;
+  }
+  stars=stars.filter(s=>s.alpha>0.02);
+  for(let s of stars){
+    drawStar(s.x,s.y,s.r,s.rot,s.color,s.alpha);
+    s.x+=s.vx;s.y+=s.vy;s.vy+=0.1;s.alpha-=1/s.life;s.rot+=0.12;
+  }
+  drawUrgentFlash();
+  drawPlayer();
+  drawCrosshair();
+}
+loop();
+</script>
+</body>
+</html>
